@@ -1,7 +1,13 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using Microsoft.EntityFrameworkCore;
 using SmartKnowledgeHub.API.Data;
 using SmartKnowledgeHub.API.DTOs;
 using SmartKnowledgeHub.API.Models;
+using System.Net.Http.Headers;
+using System.Text;
+using UglyToad.PdfPig;
+
 
 namespace SmartKnowledgeHub.API.Services
 {
@@ -69,6 +75,41 @@ namespace SmartKnowledgeHub.API.Services
 
         }
 
+        private string ExtractDocsText(String filePath)
+        {
+            using var wordDocument = WordprocessingDocument.Open(filePath, false);
+
+            var body = wordDocument.MainDocumentPart?.Document?.Body;
+
+            if (body == null)
+            {
+                return string.Empty;
+            }
+
+
+            var paragraphs = body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>()
+                            .Select(p => p.InnerText);
+
+            return string.Join(Environment.NewLine, paragraphs);
+
+        }
+
+        private string ExtractPdfText(string filePath)
+        {
+            var extractedText = new StringBuilder();
+
+            using (var pdfDocument = PdfDocument.Open(filePath))
+            {
+                foreach (var page in pdfDocument.GetPages())
+                {
+                    extractedText.AppendLine(page.Text);
+                }
+            }
+
+            return extractedText.ToString();
+        }
+
+
         public async Task<DocumentResponseDto> CreateDocumentAsync(DocumentCreateDto dto, string userId)
         {
             if (dto.File == null || dto.File.Length == 0)
@@ -102,14 +143,31 @@ namespace SmartKnowledgeHub.API.Services
 
             var physicalFilePath = Path.Combine(uploadsFolder, storedFileName);
 
-            using var stream = new FileStream(physicalFilePath, FileMode.Create);
+            using (var stream = new FileStream(physicalFilePath, FileMode.Create))
+            {
+                await dto.File.CopyToAsync(stream);
+            }
+            string? extractedContent = null;
 
-            await dto.File.CopyToAsync(stream);
+            if (extention == ".txt")
+            {
+                extractedContent = await File.ReadAllTextAsync(physicalFilePath);
+            }
+            else if (extention == ".docx")
+            {
+                extractedContent = ExtractDocsText(physicalFilePath);
+            }
+            else if (extention == ".pdf")
+            {
+                extractedContent = ExtractPdfText(physicalFilePath);
+            }
+
             var document = new Document
             {
                 FileName = dto.File.FileName,
                 FilePath = Path.Combine("uploads", storedFileName),
                 Title = dto.Title,
+                Content=extractedContent,
                 UserId = userId,
                 CreatedAt = DateTime.UtcNow
             };
