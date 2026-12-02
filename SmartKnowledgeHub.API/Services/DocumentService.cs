@@ -109,6 +109,13 @@ namespace SmartKnowledgeHub.API.Services
             return extractedText.ToString();
         }
 
+        private void DeleteUploadedFile(string filePath)
+        {
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+        }
 
         public async Task<DocumentResponseDto> CreateDocumentAsync(DocumentCreateDto dto, string userId)
         {
@@ -149,18 +156,32 @@ namespace SmartKnowledgeHub.API.Services
             }
             string? extractedContent = null;
 
-            if (extention == ".txt")
+            try
             {
-                extractedContent = await File.ReadAllTextAsync(physicalFilePath);
+
+                if (extention == ".txt")
+                {
+                    extractedContent = await File.ReadAllTextAsync(physicalFilePath);
+                }
+                else if (extention == ".docx")
+                {
+                    extractedContent = ExtractDocsText(physicalFilePath);
+                }
+                else if (extention == ".pdf")
+                {
+                    extractedContent = ExtractPdfText(physicalFilePath);
+                }
+
             }
-            else if (extention == ".docx")
+
+            catch(Exception)
             {
-                extractedContent = ExtractDocsText(physicalFilePath);
+                DeleteUploadedFile(physicalFilePath);
+
+                throw new InvalidDataException(
+                    "Unable to extract text from the uploaded file. Please upload a valid document.");
             }
-            else if (extention == ".pdf")
-            {
-                extractedContent = ExtractPdfText(physicalFilePath);
-            }
+
 
             var document = new Document
             {
@@ -172,11 +193,19 @@ namespace SmartKnowledgeHub.API.Services
                 CreatedAt = DateTime.UtcNow
             };
 
-            _context.Documents.Add(document);
+            try
+            {
+                _context.Documents.Add(document);
 
-            await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception)
+            {
+                // Remove the uploaded physical file
+                DeleteUploadedFile(physicalFilePath);
 
-
+                throw;
+            }
 
             var response = new DocumentResponseDto
             {
