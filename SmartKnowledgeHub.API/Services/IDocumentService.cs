@@ -22,5 +22,7 @@ namespace SmartKnowledgeHub.API.Services
 
         Task<Document?> GetDocumentFileAsync(int id, string userId);
 
+        Task<DocumentResponseDto> GenerateSummaryAsync(int id,string userId);
+
     }
 }

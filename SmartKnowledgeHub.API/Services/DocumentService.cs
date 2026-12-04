@@ -16,12 +16,53 @@ namespace SmartKnowledgeHub.API.Services
 
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _environment;
-        public DocumentService(AppDbContext context, IWebHostEnvironment environment)
+
+        private readonly IAiSummaryService _aiSummaryService;
+        public DocumentService(AppDbContext context, IWebHostEnvironment environment, IAiSummaryService aiSummaryService)
         {
 
             _context = context;
             _environment = environment;
+            _aiSummaryService = aiSummaryService;
 
+        }
+
+        public async Task<DocumentResponseDto> GenerateSummaryAsync(int id,string userId)
+        {
+            var document = await _context.Documents
+                .FirstOrDefaultAsync(d => d.Id == id && d.UserId==userId);
+
+            if (document == null)
+            {
+                throw new KeyNotFoundException(
+                    $"Document with ID {id} was not found.");
+            }
+
+            if (string.IsNullOrWhiteSpace(document.Content))
+            {
+                throw new InvalidOperationException(
+                    "Document does not contain extracted text.");
+            }
+
+            var summary = await _aiSummaryService
+                .GenerateSummaryAsync(document.Content);
+
+            document.Summary = summary;
+            document.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            return new DocumentResponseDto
+            {
+                Id = document.Id,
+                Title = document.Title,
+                FileName = document.FileName,
+                FilePath = document.FilePath,
+                Summary = document.Summary,
+                UploadedBy = document.UserId,
+                CreatedAt = document.CreatedAt,
+                UpdatedAt = document.UpdatedAt
+            };
         }
 
         public async Task<List<DocumentResponseDto>> GetDocumentsAsync(string userId)
@@ -174,7 +215,7 @@ namespace SmartKnowledgeHub.API.Services
 
             }
 
-            catch(Exception)
+            catch (Exception)
             {
                 DeleteUploadedFile(physicalFilePath);
 
@@ -188,7 +229,7 @@ namespace SmartKnowledgeHub.API.Services
                 FileName = dto.File.FileName,
                 FilePath = Path.Combine("uploads", storedFileName),
                 Title = dto.Title,
-                Content=extractedContent,
+                Content = extractedContent,
                 UserId = userId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -299,4 +340,6 @@ namespace SmartKnowledgeHub.API.Services
 
 
     }
+
+
 }

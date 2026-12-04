@@ -22,6 +22,35 @@ namespace SmartKnowledgeHub.API.Controllers
 
         }
 
+
+        [HttpPost("{id}/summary")]
+        public async Task<IActionResult> GenerateSummary(int id)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var document = await _documentService
+                    .GenerateSummaryAsync(id, userId);
+
+                return Ok(document);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound("Document not found.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+
         [HttpGet]
         public async Task<IActionResult> GetDocuments()
         {
