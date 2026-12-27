@@ -1,4 +1,3 @@
-
 name: SmartKnowledgeHub CI
 
 on:
@@ -21,10 +20,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore .\SmartKnowledgeHub.API\SmartKnowledgeHub.slnx
+        run: dotnet restore SmartKnowledgeHub.API.slnx
 
       - name: Build solution
-        run: dotnet build .\SmartKnowledgeHub.API\SmartKnowledgeHub.slnx --no-restore
+        run: dotnet build SmartKnowledgeHub.API.slnx --no-restore
 
       - name: Run automated tests
-        run: dotnet test .\SmartKnowledgeHub.API\SmartKnowledgeHub.slnx --no-build --verbosity normal
+        run: dotnet test SmartKnowledgeHub.API.slnx --no-build --verbosity normal
